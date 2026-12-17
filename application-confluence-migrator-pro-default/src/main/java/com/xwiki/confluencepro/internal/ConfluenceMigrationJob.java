@@ -27,6 +27,7 @@ import javax.inject.Inject;
 import javax.inject.Named;
 import javax.inject.Provider;
 
+import com.xpn.xwiki.XWikiContext;
 import com.xwiki.licensing.LicenseType;
 import com.xwiki.licensing.Licensor;
 import org.xwiki.component.annotation.Component;
@@ -44,7 +45,11 @@ import org.xwiki.job.Job;
 import org.xwiki.job.JobGroupPath;
 import org.xwiki.job.event.status.CancelableJobStatus;
 import org.xwiki.job.event.status.JobStatus;
+import org.xwiki.model.EntityType;
 import org.xwiki.model.reference.DocumentReference;
+import org.xwiki.model.reference.EntityReference;
+import org.xwiki.model.reference.EntityReferenceResolver;
+import org.xwiki.model.reference.EntityReferenceSerializer;
 import org.xwiki.query.QueryManager;
 
 import com.xwiki.confluencepro.ConfluenceMigrationJobRequest;
@@ -84,6 +89,8 @@ public class ConfluenceMigrationJob
 
     private static final JobGroupPath GROUP = new JobGroupPath(Arrays.asList("confluencemigratorpro", "migration"));
 
+    private static final String ROOT = "root";
+
     @Inject
     @Named(CONFLUENCE_XML_ROLEHINT)
     private InputFilterStreamFactory inputFilterStreamFactory;
@@ -104,6 +111,15 @@ public class ConfluenceMigrationJob
 
     @Inject
     private QueryManager queryManager;
+
+    @Inject
+    private Provider<XWikiContext> contextProvider;
+
+    @Inject
+    private EntityReferenceResolver<String> referenceResolver;
+
+    @Inject
+    private EntityReferenceSerializer<String> serializer;
 
     private ConfluenceMigrationJobStatus jobStatus;
 
@@ -273,7 +289,65 @@ public class ConfluenceMigrationJob
                 inputProperties.put(SOURCE, "file://" + source);
             }
         }
+        enforceRestrictedInputPropertiesInSubwikis(inputProperties);
         return inputProperties;
+    }
+
+    private void enforceRestrictedInputPropertiesInSubwikis(Map<String, Object> inputProperties)
+    {
+        if (contextProvider.get().isMainWiki()) {
+            // no restrictions in the main wiki
+            return;
+        }
+
+        // This is a deprecated property, we don't want to have to handle it.
+        // It's not supposed  to be set, we enforce this.
+        inputProperties.remove("rootSpace");
+
+        enforceRootInCurrentWiki(inputProperties);
+        onlyAllowUserAndGroupImportInSubwiki(inputProperties);
+    }
+
+    private void onlyAllowUserAndGroupImportInSubwiki(Map<String, Object> inputProperties)
+    {
+        Object usersWiki = inputProperties.get("usersWiki");
+        if (usersWiki instanceof String && contextProvider.get().getWikiId().equals(usersWiki)) {
+            return;
+        }
+
+        // We only accept to import users and groups in the current subwiki
+        inputProperties.put("usersEnabled", false);
+        inputProperties.put("groupsEnabled", false);
+
+        // favorites are imported to user profiles, so we don't want that if they are not in the correct subwiki
+        inputProperties.put("favoritesEnabled", false);
+    }
+
+    private void enforceRootInCurrentWiki(Map<String, Object> inputProperties)
+    {
+        XWikiContext context = contextProvider.get();
+        Object root = inputProperties.get(ROOT);
+        String def = "wiki:" + context.getWikiId();
+
+        boolean isString = root instanceof String;
+        if (root == null || (isString && ((String) root).isEmpty())) {
+            inputProperties.put(ROOT, def);
+            return;
+        }
+
+        if (isString) {
+            root = referenceResolver.resolve((String) root, EntityType.SPACE);
+        }
+
+        if (root instanceof EntityReference) {
+            EntityReference rootEntity = (EntityReference) root;
+            EntityReference rootWiki = rootEntity.extractReference(EntityType.WIKI);
+            rootEntity = rootEntity.replaceParent(rootWiki, context.getWikiReference());
+            inputProperties.put(ROOT, isString ? "space:" + serializer.serialize(rootEntity) : root);
+        } else {
+            // This shouldn't happen, it would be caused by an unexpected type of the root property.
+            inputProperties.put(ROOT, def);
+        }
     }
 
     @Override

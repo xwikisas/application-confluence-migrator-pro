@@ -8,6 +8,8 @@
   <suppress checks="ClassFanOutComplexity"
             files="src/main/java/com/xwiki/confluencepro/internal/DefaultConfluenceMigrationManager\.java$"/>
   <suppress checks="ClassFanOutComplexity"
+            files="src/main/java/com/xwiki/confluencepro/internal/ConfluenceMigrationJob\.java$"/>
+  <suppress checks="ClassFanOutComplexity"
             files="src/main/java/com/xwiki/confluencepro/internal/ConfluenceRightsOnlyInstanceOutputFilterStream\.java$"/>
   <suppress checks="ClassFanOutComplexity"
             files="src/main/java/com/xwiki/confluencepro/internal/ConfluenceAttachmentsOnlyInstanceOutputFilterStream\.java$"/>
