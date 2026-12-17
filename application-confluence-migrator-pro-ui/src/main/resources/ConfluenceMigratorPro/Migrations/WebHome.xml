@@ -39,10 +39,6 @@
   <content>{{include reference="ConfluenceMigratorPro.Code.CommonCode" /}}
 
 {{velocity}}
-#if (!$xcontext.isMainWiki())
-  #displayMainWikiInfoBox
-#else
-  #displayMigrationsLiveData
-#end
+#displayMigrationsLiveData
 {{/velocity}}</content>
 </xwikidoc>

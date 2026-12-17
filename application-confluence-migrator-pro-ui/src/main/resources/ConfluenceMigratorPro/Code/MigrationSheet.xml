@@ -922,9 +922,7 @@
 
 {{velocity}}
 #set ($discard = $doc.use('ConfluenceMigratorPro.Code.MigrationClass'))
-#if (!$xcontext.isMainWiki())
-  #displayMainWikiInfoBox
-#elseif ($xcontext.action == 'edit' || $xcontext.action == 'admin')
+#if ($xcontext.action == 'edit' || $xcontext.action == 'admin')
   #if ($hasAdmin)
     #if ($doc.isNew())
       #newDocView
